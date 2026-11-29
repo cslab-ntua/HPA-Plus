@@ -97,8 +97,8 @@ func (r *HPAPlusReconciler) publishHealth(ctx context.Context, instance *api.HPA
 			baselineMessage = "Scaling holds the current requested replicas when no forecast is usable."
 		}
 		for _, model := range instance.Spec.Models {
-			if model.RequestDemand != nil {
-				baselineMessage = "Scaling uses a valid CPU forecast or holds current requested replicas when request demand is unavailable."
+			if model.UsesDemandPath() {
+				baselineMessage = "Scaling uses a valid CPU forecast or holds current requested replicas when the demand forecast is unavailable."
 			}
 		}
 		if instance.Spec.EffectiveMode() == api.ModeObserve {

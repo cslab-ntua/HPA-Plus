@@ -24,7 +24,7 @@ func (r *HPAPlusReconciler) syncModelSessions(namespace, name string, instance *
 			if model.Type == api.TypeToto || model.Type == api.TypeTiRex {
 				id := modelHistorySessionID(instance, model.Name, histories[model.Name].HistoryEpoch, targetIdentity)
 				active[id] = true
-				if model.RequestDemand != nil {
+				if model.UsesDemandPath() {
 					active[id+"/reconstructed"] = true
 				}
 			}

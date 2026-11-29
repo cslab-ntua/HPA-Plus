@@ -7,7 +7,15 @@ const (
 	PredictionFailureReactive    = "Reactive"
 
 	RequestDemandTargetReconstructedCPU = "reconstructedCPU"
+	// RequestDemandTargetMeasuredCPU is the status target of a cpuOnly model.
+	RequestDemandTargetMeasuredCPU = "measuredCPU"
 )
+
+// UsesDemandPath reports whether the model forecasts demand per thirty-second window with the floor and the
+// other demand rules: rebuilt from request counters with requestDemand, or measured CPU with cpuOnly.
+func (m *Model) UsesDemandPath() bool {
+	return m != nil && (m.RequestDemand != nil || m.CPUOnly)
+}
 
 // RequestDemandConfig makes a model forecast CPU demand rebuilt from each closed
 // window as measured CPU x arrivals / completed work, so saturation no longer

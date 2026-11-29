@@ -593,7 +593,7 @@ func demandStateName(owner *api.HPAPlus, model string) string {
 func (r *Reader) demand(ctx context.Context, owner *api.HPAPlus) []DemandSeries {
 	var out []DemandSeries
 	for _, model := range owner.Spec.Models {
-		if model.RequestDemand == nil {
+		if !model.UsesDemandPath() {
 			continue
 		}
 		cm := &corev1.ConfigMap{}
@@ -607,7 +607,11 @@ func (r *Reader) demand(ctx context.Context, owner *api.HPAPlus) []DemandSeries 
 		if raw := cm.Data["state"]; raw == "" || json.Unmarshal([]byte(raw), &state) != nil {
 			continue
 		}
-		series := DemandSeries{Model: model.Name, Target: api.RequestDemandTargetReconstructedCPU, Windows: []DemandWindow{}}
+		target := api.RequestDemandTargetReconstructedCPU
+		if model.RequestDemand == nil {
+			target = api.RequestDemandTargetMeasuredCPU
+		}
+		series := DemandSeries{Model: model.Name, Target: target, Windows: []DemandWindow{}}
 		if !state.ForecastIssuedAt.IsZero() {
 			issued := state.ForecastIssuedAt
 			series.IssuedAt = &issued

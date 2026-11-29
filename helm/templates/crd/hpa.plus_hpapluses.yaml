@@ -831,6 +831,12 @@ spec:
                       maximum: 9223372036854
                       minimum: 1
                       type: integer
+                    cpuOnly:
+                      description: |-
+                        CPUOnly forecasts measured CPU, for workloads without request counters. The floor, the fast check and the
+                        other rules of requestDemand still apply. It does worse when every pod is full: measured CPU then stops at
+                        what the pods can do, so it hides the demand they could not serve.
+                      type: boolean
                     forecastReliability:
                       description: ForecastReliability enables shared error detection
                         and adapter-specific refitting.
@@ -1133,8 +1139,9 @@ spec:
                       - scaleUpLeadSeconds
                       type: object
                     requestDemand:
-                      description: RequestDemand makes the model forecast CPU demand
-                        rebuilt from request counters. Every model needs it.
+                      description: |-
+                        RequestDemand makes the model forecast CPU demand rebuilt from request counters. Every model needs
+                        requestDemand or cpuOnly.
                       properties:
                         forecastTarget:
                           description: ForecastTarget is reconstructedCPU, the only

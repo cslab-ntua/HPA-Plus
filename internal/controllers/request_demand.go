@@ -32,7 +32,7 @@ const (
 
 func hasRequestDemand(instance *api.HPAPlus) bool {
 	for _, model := range instance.Spec.Models {
-		if model.RequestDemand != nil {
+		if model.UsesDemandPath() {
 			return true
 		}
 	}
@@ -228,14 +228,15 @@ func (r *HPAPlusReconciler) saveDemandState(ctx context.Context, cm *corev1.Conf
 // slot. A fixed slot count can otherwise evict the model back into warm-up
 // during normal container churn even though fresh usable observations arrive.
 // A prolonged outage is still bounded; neither old labels nor gaps are filled.
-func retainDemandObservations(rows []requestforecast.Observation, required int) []requestforecast.Observation {
+// A cpuOnly model has no request counts, so every row counts.
+func retainDemandObservations(rows []requestforecast.Observation, required int, cpuOnly bool) []requestforecast.Observation {
 	if required < 24 {
 		required = 60
 	}
 	start, genuine := len(rows), 0
 	for start > 0 {
 		start--
-		if rows[start].ArrivalsPerSecond != nil {
+		if cpuOnly || rows[start].ArrivalsPerSecond != nil {
 			genuine++
 			if genuine >= required {
 				break
@@ -276,7 +277,7 @@ func (r *HPAPlusReconciler) processRequestDemand(ctx context.Context, instance *
 		diagnostic.FallbackReason = reason
 		return 0, time.Time{}, false
 	}
-	if r.TrafficPrometheusURL == "" {
+	if model.RequestDemand != nil && r.TrafficPrometheusURL == "" {
 		return fail("traffic Prometheus is not configured")
 	}
 	resources, ok := r.Gatherer.(demandResourceGatherer)
@@ -294,7 +295,12 @@ func (r *HPAPlusReconciler) processRequestDemand(ctx context.Context, instance *
 		return fail("workload configuration unavailable")
 	}
 	template, _, _ := unstructured.NestedMap(object.Object, "spec", "template")
-	identity := demandHash([]interface{}{string(instance.UID), scaleTargetIdentity(instance, scale), model, template, demandMeasurementSource, r.TrafficPrometheusURL})
+	// A cpuOnly model reads no traffic, so the Prometheus address is not part of its history.
+	trafficURL := r.TrafficPrometheusURL
+	if model.RequestDemand == nil {
+		trafficURL = ""
+	}
+	identity := demandHash([]interface{}{string(instance.UID), scaleTargetIdentity(instance, scale), model, template, demandMeasurementSource, trafficURL})
 	cm, state, err := r.loadDemandState(ctx, instance, model, identity)
 	if err != nil {
 		return fail("request-demand state unavailable")
@@ -396,7 +402,7 @@ func (r *HPAPlusReconciler) processRequestDemand(ctx context.Context, instance *
 		var readErr error
 		if cpuWindowErr != nil || cpuWindow == nil || !cpuWindow.InventoryComplete {
 			readErr = fmt.Errorf("complete deployment runtime inventory unavailable")
-		} else {
+		} else if model.RequestDemand != nil {
 			traffic, readErr = (&workloaddemand.TrafficReader{URL: r.TrafficPrometheusURL, Now: r.now}).ReadWindow(ctx, scope, *model.RequestDemand, row.At, row.Until)
 		}
 		row.ReceivedAt = r.now()
@@ -424,7 +430,7 @@ func (r *HPAPlusReconciler) processRequestDemand(ctx context.Context, instance *
 		recordDemandResourceFeatures(state.Context, &row, cpuWindow, cpuWindowErr, r.now())
 		row.ReceivedAt = r.now()
 		state.Observations = append(state.Observations, row)
-		state.Observations = retainDemandObservations(state.Observations, historySize)
+		state.Observations = retainDemandObservations(state.Observations, historySize, model.RequestDemand == nil)
 		// These Kubernetes states were observed now, so only later intervals may use them.
 		recordDemandCapacityContext(&state, demandCapacityContext{ObservedAt: capacityObservedAt,
 			Requested: scale.Spec.Replicas, Ready: ready, Running: running,
@@ -433,6 +439,10 @@ func (r *HPAPlusReconciler) processRequestDemand(ctx context.Context, instance *
 	}
 	diagnostic.State, diagnostic.Target = "learning", api.RequestDemandTargetReconstructedCPU
 	reconstructedRows, reconstructionFallbacks := reconstructedHistory(sampled, state.Observations, historySize)
+	if model.RequestDemand == nil {
+		// Without request counters every window is its measured CPU, which is not a fallback.
+		diagnostic.Target, reconstructionFallbacks = api.RequestDemandTargetMeasuredCPU, 0
+	}
 	// Fit once per closed slot, after that slot's own CPU sample exists.
 	if state.LastFitSlot.Before(state.LastSlot) && len(reconstructedRows) >= historySize &&
 		!reconstructedRows[len(reconstructedRows)-1].Time.Time.Before(state.LastSlot.Add(-reconstructedWindowMatch)) {

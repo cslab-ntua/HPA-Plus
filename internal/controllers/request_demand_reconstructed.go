@@ -36,7 +36,7 @@ func latestWindowClosed(end, now time.Time, period time.Duration) bool {
 const reconstructedWindowMatch = 15 * time.Second
 
 func reconstructsCPU(model *api.Model) bool {
-	return model.RequestDemand != nil
+	return model.UsesDemandPath()
 }
 
 func observedFeature(row requestforecast.Observation, name string) (float64, bool) {
