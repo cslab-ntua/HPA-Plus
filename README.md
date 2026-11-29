@@ -1,6 +1,6 @@
 # HPA+
 
-HPA+ is a Kubernetes predictive autoscaling operator. It keeps the familiar Horizontal Pod Autoscaler configuration and forecasts the CPU a workload needs. When pods are full, their measured CPU stops at what they can do and hides the rest. So HPA+ rebuilds the demand from request counters, as measured CPU × requests started ÷ requests finished, and a model forecasts that. The operator turns the forecast into replicas using CPU requests and the utilization target. It needs per-pod counters of requests started and finished.
+HPA+ is a Kubernetes predictive autoscaling operator. It keeps the familiar Horizontal Pod Autoscaler configuration and forecasts the CPU a workload needs. When pods are full, their measured CPU stops at what they can do and hides the rest. So HPA+ rebuilds the demand from request counters, as measured CPU × requests started ÷ requests finished, and a model forecasts that. The operator turns the forecast into replicas using CPU requests and the utilization target. It needs per-pod counters of requests started and finished. Workloads without them can set `cpuOnly: true` to forecast measured CPU, which does worse when every pod is full.
 
 Supported models are Linear, Holt-Winters, ARIMA/SARIMA, XGBoost, LightGBM, Toto, TiRex and a seasonal naive baseline. Models share history collection, workload identity checks, forecast validity checks, worker limits and the scaling decision path. Predictive performance depends on the workload, measurements and configuration.
 
@@ -36,7 +36,7 @@ For all benchmark results, including real traffic, see [benchmark results](docs/
 
 ## Build and install
 
-The operator requires Kubernetes 1.23 or newer (`autoscaling/v2`), Linux nodes with cgroup v2 for the CPU collector, and a Prometheus that scrapes your application's request counters. [Request demand](docs/user-guide/request-demand.md) lists what it needs. Installing or upgrading the chart needs cluster-admin rights, because it manages the CRD and cluster-wide RBAC. The supplied image targets Linux/amd64. Use an image tag that identifies your actual checkout:
+The operator requires Kubernetes 1.23 or newer (`autoscaling/v2`), Linux nodes with cgroup v2 for the CPU collector, and, unless every model uses `cpuOnly`, a Prometheus that scrapes your application's request counters. [Request demand](docs/user-guide/request-demand.md) lists what it needs. Installing or upgrading the chart needs cluster-admin rights, because it manages the CRD and cluster-wide RBAC. The supplied image targets Linux/amd64. Use an image tag that identifies your actual checkout:
 
 ```bash
 export REGISTRY=your-registry

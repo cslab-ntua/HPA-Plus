@@ -83,7 +83,8 @@ target type `Utilization` and a positive `averageUtilization`. See [metrics](../
 ## models
 
 The forecasting models; see [models](../user-guide/models.md). The field is required but can be an empty list, which
-leaves only the reactive recommendation. Each model needs `requestDemand`; see [request demand](../user-guide/request-demand.md).
+leaves only the reactive recommendation. Each model needs `requestDemand`, or `cpuOnly: true` without request
+counters; see [request demand](../user-guide/request-demand.md).
 
 ## behavior
 

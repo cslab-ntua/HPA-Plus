@@ -25,7 +25,7 @@ so build your own first.
    ```
 
    `trafficPrometheusURL` is the Prometheus that scrapes your application's request counters, which
-   [request demand](request-demand.md) needs. The chart also runs a CPU collector on each Linux node; it
+   [request demand](request-demand.md) needs. Leave it out when every model uses `cpuOnly`. The chart also runs a CPU collector on each Linux node; it
    reads `/sys/fs/cgroup` through a read-only hostPath mount, which clusters enforcing the baseline Pod Security level
    must allow in this namespace.
 
@@ -101,7 +101,7 @@ from the same checkout.
 
 ## Upgrading from 0.14
 
-Every model now needs a `requestDemand` block; a model without one is rejected. Forecasting measured CPU alone was
-removed. Add request counters and a `requestDemand` block to each model, or remove the models to keep only the HPA
-formula. The cgroup collector is now the only CPU source: the `cpuHistorySource` value, the `--cpu-history-source` flag and
+Every model now needs a `requestDemand` block, or `cpuOnly: true` to forecast measured CPU without request counters; a
+model with neither is rejected. Both need `syncPeriod: 30000`, `includeHPA: false` and
+`predictionFailurePolicy: HoldCurrent`. The cgroup collector is now the only CPU source: the `cpuHistorySource` value, the `--cpu-history-source` flag and
 `cgroupCollector.enabled` were removed, and the chart always runs the collector.

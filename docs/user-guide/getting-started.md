@@ -1,11 +1,13 @@
 # Getting started
 
 Install the operator using the [installation guide](installation.md), with `trafficPrometheusURL` set to the
-Prometheus that scrapes your application. Select an existing Deployment whose serving containers have positive CPU
+Prometheus that scrapes your application's request counters. Select an existing Deployment whose serving containers have positive CPU
 requests. The HPAPlus and target must be in the same namespace.
 
 HPA+ forecasts the demand rebuilt from two per-pod request counters, requests started and requests
-finished. [Request demand](request-demand.md) lists what it needs. Create an HPAPlus for that workload, replacing the
+finished. [Request demand](request-demand.md) lists what it needs. Without request counters, replace the
+`requestDemand` block below with `cpuOnly: true` and leave out `trafficPrometheusURL`; HPA+ then forecasts measured
+CPU, which does worse when every pod is full. Create an HPAPlus for that workload, replacing the
 namespace, deployment name and metric names:
 
 ```yaml
