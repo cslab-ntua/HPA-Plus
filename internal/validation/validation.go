@@ -418,8 +418,11 @@ func validateSpec(spec hpaplusv1alpha1.HPAPlusSpec) error {
 }
 
 func validateModelBasics(model hpaplusv1alpha1.Model) error {
-	if model.RequestDemand == nil {
-		return errors.New("requestDemand is required: HPA+ forecasts the demand rebuilt from the workload's request counters")
+	if model.RequestDemand == nil && !model.CPUOnly {
+		return errors.New("set requestDemand to forecast the demand rebuilt from request counters, or cpuOnly: true to forecast measured CPU")
+	}
+	if model.RequestDemand != nil && model.CPUOnly {
+		return errors.New("requestDemand and cpuOnly cannot both be set")
 	}
 	if model.ForecastReliability != nil {
 		p := model.ForecastReliability.Effective()
@@ -436,8 +439,8 @@ func validateModelBasics(model hpaplusv1alpha1.Model) error {
 		if p.ScaleUpLeadSeconds < 0 || p.ScaleUpLeadSeconds > 3600 || math.IsNaN(tolerance) || math.IsInf(tolerance, 0) || tolerance < 0 || tolerance > .2 {
 			return errors.New("predictivePolicy requires lead time 0..3600 seconds and finite tolerance 0..0.2")
 		}
-		if p.ScaleUpLeadFromStartup && model.RequestDemand == nil {
-			return errors.New("predictivePolicy.scaleUpLeadFromStartup requires requestDemand")
+		if p.ScaleUpLeadFromStartup && !model.UsesDemandPath() {
+			return errors.New("predictivePolicy.scaleUpLeadFromStartup requires requestDemand or cpuOnly")
 		}
 	}
 

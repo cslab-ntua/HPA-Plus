@@ -1,8 +1,8 @@
 # Request demand
 
 CPU history cannot show demand that saturated pods failed to serve: a pod at its CPU limit uses the same CPU whether
-one request or a hundred are waiting. Every HPA+ model forecasts request demand: HPA+ rebuilds that demand from
-request counters. Each closed thirty-second window is rebuilt as measured CPU multiplied by the
+one request or a hundred are waiting. A model with `requestDemand` forecasts request demand: HPA+ rebuilds that
+demand from request counters. Each closed thirty-second window is rebuilt as measured CPU multiplied by the
 requests that arrived per request completed. While pods keep up the ratio is about one; when completions fall behind
 it rises, so a saturated pod no longer hides the work it could not serve.
 
@@ -29,9 +29,30 @@ can adjust HPA+ to read it. Two examples:
 - a latency histogram: requests in the system ≈ requests finished per second × mean latency (Little's law), so
   requests started ≈ requests finished + the growth of that number.
 
-Without these counters HPA+ has nothing to forecast, and an HPAPlus without models gives only the HPA formula.
-An earlier version could forecast measured CPU alone. It was removed because it did much worse: when pods are full
-their CPU stops at what they can do.
+## Without request counters
+
+Set `cpuOnly: true` in place of the `requestDemand` block. HPA+ then forecasts measured CPU. The floor, the fast check,
+the other decision rules and the measured lead stay the same, and so do the settings it needs: `syncPeriod: 30000`,
+`predictivePolicy`, `predictionMaxAge`, `includeHPA: false`, `predictionFailurePolicy: HoldCurrent`, and `control` or
+`observe` mode. It needs the cgroup collector but not `trafficPrometheusURL`.
+
+```yaml
+  models:
+    - name: demand
+      type: Linear
+      calculationTimeout: 10000
+      predictionMaxAge: 120000
+      predictivePolicy:
+        scaleUpLeadSeconds: 15
+        tolerance: 0.1
+      linear:
+        historySize: 20
+        lookAhead: 90000
+      cpuOnly: true
+```
+
+It does worse when every pod is full: measured CPU then stops at what the pods can do, so it hides the demand they
+could not serve. It suits workloads that usually have spare capacity. Its status reports `target: measuredCPU`.
 
 ## Installation and measurements
 

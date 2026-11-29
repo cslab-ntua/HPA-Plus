@@ -498,7 +498,7 @@ func (r *HPAPlusReconciler) processModels(ctx context.Context,
 			continue
 		}
 		fingerprints[model.Name] = fingerprint
-		if model.RequestDemand != nil {
+		if model.UsesDemandPath() {
 			if len(scales) == 1 && scales[0] != nil {
 				if replicas, deadline, usable := r.processRequestDemand(ctx, instance, &scopedModel, scales[0], cpuSnapshot, status, modelHistory.ReplicaHistory); usable {
 					predictedReplicas = append(predictedReplicas, replicas)

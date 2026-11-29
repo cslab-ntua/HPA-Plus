@@ -320,12 +320,69 @@ func TestValidateRejectsCPUHistoryModelsWithoutCPUUtilizationMetric(t *testing.T
 	}
 }
 
-func TestValidateRequiresRequestDemand(t *testing.T) {
+// cpuOnlyInstance is makeInstance for a model without request counters.
+func cpuOnlyInstance(model hpaplusv1alpha1.Model) *hpaplusv1alpha1.HPAPlus {
+	instance := makeInstance(model)
+	instance.Spec.Models[0].RequestDemand, instance.Spec.Models[0].CPUOnly = nil, true
+	return instance
+}
+
+func TestValidateRequiresRequestDemandOrCPUOnly(t *testing.T) {
 	model := hpaplusv1alpha1.Model{Name: "lin", Type: hpaplusv1alpha1.TypeLinear, Linear: &hpaplusv1alpha1.Linear{HistorySize: 10, LookAhead: 1000}}
-	if err := validateModelBasics(model); err == nil || !strings.Contains(err.Error(), "requestDemand is required") {
-		t.Fatalf("a model without requestDemand must be rejected, got %v", err)
+	if err := validateModelBasics(model); err == nil || !strings.Contains(err.Error(), "or cpuOnly: true") {
+		t.Fatalf("a model with neither requestDemand nor cpuOnly must be rejected, got %v", err)
 	}
 	if err := Validate(makeInstance(model)); err != nil {
 		t.Fatalf("a model with request demand must be accepted, got %v", err)
+	}
+	if err := Validate(cpuOnlyInstance(model)); err != nil {
+		t.Fatalf("a cpuOnly model must be accepted without request counters, got %v", err)
+	}
+	both := makeInstance(model)
+	both.Spec.Models[0].CPUOnly = true
+	if err := Validate(both); err == nil || !strings.Contains(err.Error(), "cannot both be set") {
+		t.Fatalf("requestDemand with cpuOnly must be rejected, got %v", err)
+	}
+}
+
+func TestCPUOnlyNeedsTheDemandSettings(t *testing.T) {
+	model := hpaplusv1alpha1.Model{Name: "lin", Type: hpaplusv1alpha1.TypeLinear, Linear: &hpaplusv1alpha1.Linear{HistorySize: 10, LookAhead: 1000}}
+	yes, fast, assist := true, 15000, hpaplusv1alpha1.ModeAssist
+	for name, change := range map[string]func(*hpaplusv1alpha1.HPAPlus){
+		"no syncPeriod":       func(i *hpaplusv1alpha1.HPAPlus) { i.Spec.SyncPeriod = nil },
+		"15 s syncPeriod":     func(i *hpaplusv1alpha1.HPAPlus) { i.Spec.SyncPeriod = &fast },
+		"no predictivePolicy": func(i *hpaplusv1alpha1.HPAPlus) { i.Spec.Models[0].PredictivePolicy = nil },
+		"no predictionMaxAge": func(i *hpaplusv1alpha1.HPAPlus) { i.Spec.Models[0].PredictionMaxAge = nil },
+		"reactive on failure": func(i *hpaplusv1alpha1.HPAPlus) {
+			i.Spec.PredictionFailurePolicy = hpaplusv1alpha1.PredictionFailureReactive
+		},
+		"includeHPA unset": func(i *hpaplusv1alpha1.HPAPlus) { i.Spec.IncludeHPA = nil },
+		"includeHPA true":  func(i *hpaplusv1alpha1.HPAPlus) { i.Spec.IncludeHPA = &yes },
+		"assist mode":      func(i *hpaplusv1alpha1.HPAPlus) { i.Spec.Mode = &assist },
+	} {
+		t.Run(name, func(t *testing.T) {
+			instance := cpuOnlyInstance(model)
+			change(instance)
+			if err := Validate(instance); err == nil || !strings.Contains(err.Error(), "cpuOnly requires") {
+				t.Fatalf("expected a cpuOnly settings error, got %v", err)
+			}
+		})
+	}
+}
+
+func TestCPUOnlyAcceptsTheMeasuredLead(t *testing.T) {
+	model := hpaplusv1alpha1.Model{Name: "lin", Type: hpaplusv1alpha1.TypeLinear, Linear: &hpaplusv1alpha1.Linear{HistorySize: 10, LookAhead: 1000},
+		PredictivePolicy: &hpaplusv1alpha1.PredictivePolicy{ScaleUpLeadFromStartup: true}}
+	if err := Validate(cpuOnlyInstance(model)); err != nil {
+		t.Fatalf("scaleUpLeadFromStartup must be accepted with cpuOnly, got %v", err)
+	}
+}
+
+// A setup like the seismic workers: XGBoost on measured CPU, no request counters.
+func TestCPUOnlyXGBoostSpecIsValid(t *testing.T) {
+	model := hpaplusv1alpha1.Model{Name: "xgb", Type: hpaplusv1alpha1.TypeXGBoost,
+		XGBoost: &hpaplusv1alpha1.XGBoost{HistorySize: 60, Lags: 12, LookAhead: 90000, ForecastStrategy: "direct", SeasonalFeatures: true}}
+	if err := Validate(cpuOnlyInstance(model)); err != nil {
+		t.Fatalf("a cpuOnly XGBoost model must be accepted, got %v", err)
 	}
 }

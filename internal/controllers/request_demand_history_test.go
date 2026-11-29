@@ -19,7 +19,7 @@ func TestDemandHistoryRetainsGenuineSamplesAcrossMissingSlots(t *testing.T) {
 			value := float64(i)
 			row.ArrivalsPerSecond = &value
 		}
-		rows = retainDemandObservations(append(rows, row), 60)
+		rows = retainDemandObservations(append(rows, row), 60, false)
 		if i >= 59 {
 			genuine := 0
 			for j, stored := range rows {
@@ -43,7 +43,7 @@ func TestDemandHistoryRetainsGenuineSamplesAcrossMissingSlots(t *testing.T) {
 	if err := json.Unmarshal(raw, &restarted); err != nil {
 		t.Fatal(err)
 	}
-	if len(retainDemandObservations(restarted, 60)) != len(rows) {
+	if len(retainDemandObservations(restarted, 60, false)) != len(rows) {
 		t.Fatal("restart changed the retained history")
 	}
 }
@@ -51,7 +51,7 @@ func TestDemandHistoryRetainsGenuineSamplesAcrossMissingSlots(t *testing.T) {
 func TestDemandHistoryBoundsLongOutagesAndLargeFeatures(t *testing.T) {
 	var rows []requestforecast.Observation
 	for i := 0; i < 1000; i++ {
-		rows = retainDemandObservations(append(rows, requestforecast.Observation{}), 60)
+		rows = retainDemandObservations(append(rows, requestforecast.Observation{}), 60, false)
 	}
 	if len(rows) != 240 {
 		t.Fatal("outage history is unbounded")
@@ -62,7 +62,7 @@ func TestDemandHistoryBoundsLongOutagesAndLargeFeatures(t *testing.T) {
 			rows[i].Features[fmt.Sprintf("metric-%d", k)] = feature(1, "requests", time.Now(), time.Now())
 		}
 	}
-	bounded := retainDemandObservations(rows, 60)
+	bounded := retainDemandObservations(rows, 60, false)
 	raw, _ := json.Marshal(bounded)
 	if len(raw) > demandStateLimit*2/3 || len(bounded) >= len(rows) {
 		t.Fatal("large feature histories exceeded their storage budget")

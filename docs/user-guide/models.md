@@ -25,8 +25,9 @@ traffic before giving it control.
 Every model entry has these fields:
 
 - `type`: `Linear`, `HoltWinters`, `ARIMA`, `XGBoost`, `LightGBM`, `Toto`, `TiRex` or `SeasonalNaive`.
-- `requestDemand`: required. The model forecasts the demand rebuilt from request counters; see
-  [request demand](request-demand.md). The examples below show only the model's own block.
+- `requestDemand` or `cpuOnly`: one of the two is required. `requestDemand` forecasts the demand rebuilt from request
+  counters. `cpuOnly: true` forecasts measured CPU, for workloads without request counters, and does worse when every
+  pod is full. See [request demand](request-demand.md). The examples below show only the model's own block.
 - `name`: unique within the HPAPlus.
 - `perSyncPeriod`: new samples needed after the last successful run before the model runs again. Default `1`; with
   regular sampling, `2` runs it about every other sync. It cannot exceed the retained history.
@@ -39,8 +40,6 @@ Every model entry has these fields:
 - `resetDuration`: optional. Resets the model's history after it has been idle this long.
 - `predictivePolicy`: optional [timed decisions](../reference/forecast-policy.md#timed-decisions).
 - `forecastReliability`: optional [reliability checks](../reference/forecast-policy.md#reliability-checks).
-- `requestDemand`: optional, every model type; forecasts CPU demand rebuilt from request counters, see
-  [request demand](request-demand.md).
 
 Choose a `lookAhead` longer than the age of the newest training sample plus the fitting time, or the forecast can
 expire before it is used. [Expiry and reuse](../reference/forecast-policy.md#expiry-and-reuse) has the details.

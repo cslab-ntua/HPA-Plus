@@ -10,4 +10,4 @@ HPA+ adds CPU-demand forecasting to Kubernetes horizontal autoscaling. It rebuil
 - Watch decisions, CPU and forecasts in the [local UI](user-guide/ui.md) with `make ui`.
 - See how request-demand forecasting performed in the [benchmark results](results/README.md).
 
-Measured CPU stops at what full pods can do, so it does not show demand they could not serve. [Request demand](user-guide/request-demand.md) rebuilds that demand from request counters, and every model forecasts it. Fitting a model successfully does not establish its accuracy or application performance.
+Measured CPU stops at what full pods can do, so it does not show demand they could not serve. [Request demand](user-guide/request-demand.md) rebuilds that demand from request counters, and a model forecasts it. Without request counters, `cpuOnly: true` forecasts measured CPU. Fitting a model successfully does not establish its accuracy or application performance.

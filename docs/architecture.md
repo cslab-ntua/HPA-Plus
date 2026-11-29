@@ -53,7 +53,7 @@ The dashed local UI is optional. Each reconciler round:
 1. Reads the current CPU and computes the reactive baseline, the replicas the Kubernetes HPA formula would ask for.
 2. Loads the training window from the history ConfigMaps. Each window is first rebuilt as
    measured CPU × requests started ÷ requests finished, so pods at full CPU no longer hide the work they could not
-   serve.
+   serve. A `cpuOnly` model skips this step and keeps measured CPU.
 3. Runs the model when its cadence allows, usually once per new sample. The model forecasts CPU demand for the next
    minute or two. Between runs, the last forecast is reused until it expires.
 4. Converts the forecast to replicas: forecast CPU ÷ (CPU request per pod × target utilization), with the lead time
@@ -149,7 +149,7 @@ See [models](user-guide/models.md), [typed forecasting](reference/typed-forecast
 ## Request demand
 
 CPU history cannot show demand that saturated pods failed to serve. Request demand adds per-pod request
-counters from Prometheus to every model. The reconciler queries them for the workload's own pods, rebuilds
+counters from Prometheus to a model. A `cpuOnly` model reads no counters and runs the same path on measured CPU. The reconciler queries them for the workload's own pods, rebuilds
 each closed window's CPU as measured cgroup CPU times arrivals per completion, and runs the model's own forecaster on
 that rebuilt history. It never recommends fewer pods than the current rebuilt demand needs. Its request windows and
 forecasts live in their own ConfigMap. When request data is unavailable, the model uses its CPU forecast, and without

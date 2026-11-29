@@ -37,3 +37,16 @@ func TestRequestModeHasNoImplicitReactiveFallback(t *testing.T) {
 		t.Fatalf("predictive recommendation was floored: %+v %v", p, err)
 	}
 }
+
+func TestCPUOnlyHasNoImplicitReactiveFallback(t *testing.T) {
+	in := Input{Spec: api.HPAPlusSpec{MaxReplicas: 8, Models: []api.Model{{CPUOnly: true}}}, Now: time.Now(), Requested: 4, Baseline: 8}
+	p, err := Plan(in)
+	if err != nil || p.Desired != 4 || p.BaselineIncluded || p.Mode != "hold" {
+		t.Fatalf("cpuOnly warmup used reactive: %+v %v", p, err)
+	}
+	in.Predictions = []int32{2}
+	p, err = Plan(in)
+	if err != nil || p.Desired != 2 || p.BaselineIncluded {
+		t.Fatalf("cpuOnly recommendation was floored by the reactive one: %+v %v", p, err)
+	}
+}

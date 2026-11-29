@@ -85,7 +85,7 @@ func plan(in Input, assist bool) (Result, error) {
 	}
 	holdFailure := in.Spec.PredictionFailurePolicy == api.PredictionFailureHoldCurrent
 	for _, model := range in.Spec.Models {
-		if model.RequestDemand != nil {
+		if model.UsesDemandPath() {
 			holdFailure = true
 		}
 	}
